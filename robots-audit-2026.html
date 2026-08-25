@@ -1,0 +1,806 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CRAWLSPEC — Favicon &amp; robots.txt Diagnostic Console</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#0A0F1D;
+    --panel:#111A2E;
+    --panel-raised:#182238;
+    --steel:#2B3A57;
+    --steel-soft:#1E2A42;
+    --paper:#ECF1FB;
+    --muted:#8B96B7;
+    --amber:#FFB454;
+    --amber-dim:#B9803B;
+    --green:#4FD98A;
+    --green-dim:#1F3B2C;
+    --red:#FF6E6E;
+    --red-dim:#3E2224;
+    --blue:#6C93F0;
+    --radius:10px;
+    --mono:'IBM Plex Mono', ui-monospace, monospace;
+    --display:'Space Grotesk', sans-serif;
+    --body:'Inter', sans-serif;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      radial-gradient(ellipse 900px 500px at 15% -10%, rgba(255,180,84,0.08), transparent 60%),
+      radial-gradient(ellipse 700px 500px at 100% 0%, rgba(108,147,240,0.08), transparent 55%),
+      var(--ink);
+    color:var(--paper);
+    font-family:var(--body);
+    min-height:100vh;
+    line-height:1.5;
+  }
+  body::before{
+    content:'';
+    position:fixed; inset:0; pointer-events:none; z-index:1000;
+    background:repeating-linear-gradient(0deg, rgba(255,255,255,0.012) 0px, rgba(255,255,255,0.012) 1px, transparent 1px, transparent 3px);
+    mix-blend-mode:overlay;
+  }
+  .wrap{max-width:980px; margin:0 auto; padding:28px 20px 80px;}
+
+  header{display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:36px; flex-wrap:wrap;}
+  .brand{display:flex; align-items:center; gap:10px;}
+  .brand-mark{
+    width:34px; height:34px; border-radius:8px; flex:none;
+    background:linear-gradient(145deg, var(--amber), var(--amber-dim));
+    display:flex; align-items:center; justify-content:center;
+    font-family:var(--mono); font-weight:600; color:#1A1206; font-size:15px;
+    box-shadow:0 0 0 1px rgba(255,180,84,0.35), 0 6px 18px -6px rgba(255,180,84,0.5);
+  }
+  .brand-name{font-family:var(--display); font-weight:700; font-size:16.5px; letter-spacing:0.02em;}
+  .brand-sub{font-family:var(--mono); font-size:10.5px; color:var(--muted); letter-spacing:0.08em; margin-top:1px;}
+  .badge-sop{
+    font-family:var(--mono); font-size:11px; color:var(--amber); border:1px solid rgba(255,180,84,0.35);
+    padding:5px 10px; border-radius:20px; letter-spacing:0.04em; background:rgba(255,180,84,0.06);
+    white-space:nowrap;
+  }
+
+  .hero{margin-bottom:30px;}
+  .eyebrow{font-family:var(--mono); font-size:11.5px; color:var(--blue); letter-spacing:0.12em; text-transform:uppercase; margin-bottom:12px; display:flex; align-items:center; gap:8px;}
+  .eyebrow::before{content:''; width:6px; height:6px; border-radius:50%; background:var(--blue); box-shadow:0 0 8px var(--blue);}
+  h1{font-family:var(--display); font-size:clamp(26px,4.2vw,40px); line-height:1.1; font-weight:700; margin:0 0 14px; letter-spacing:-0.01em;}
+  h1 em{font-style:normal; color:var(--amber);}
+  .hero p{color:var(--muted); font-size:15px; max-width:60ch; margin:0 0 26px;}
+
+  .console{
+    background:var(--panel); border:1px solid var(--steel); border-radius:var(--radius);
+    padding:14px; display:flex; gap:10px; align-items:center; flex-wrap:wrap;
+    box-shadow:0 20px 40px -24px rgba(0,0,0,0.6);
+  }
+  .console-prompt{font-family:var(--mono); color:var(--amber); font-size:14px; padding-left:6px; flex:none;}
+  .console input{
+    flex:1; min-width:180px; background:transparent; border:none; outline:none;
+    font-family:var(--mono); font-size:14.5px; color:var(--paper); padding:10px 4px;
+  }
+  .console input::placeholder{color:#4C5876;}
+  .scan-btn{
+    font-family:var(--mono); font-weight:600; font-size:13px; letter-spacing:0.03em;
+    background:var(--amber); color:#1A1206; border:none; border-radius:7px;
+    padding:12px 20px; cursor:pointer; transition:transform .12s ease, box-shadow .12s ease;
+    white-space:nowrap;
+  }
+  .scan-btn:hover{transform:translateY(-1px); box-shadow:0 8px 20px -8px rgba(255,180,84,0.55);}
+  .scan-btn:active{transform:translateY(0);}
+  .scan-btn:disabled{opacity:0.55; cursor:not-allowed; transform:none; box-shadow:none;}
+  .manual-toggle{font-family:var(--mono); font-size:11.5px; color:var(--muted); background:none; border:none; cursor:pointer; text-decoration:underline; text-underline-offset:3px; padding:4px 0;}
+  .manual-toggle:hover{color:var(--paper);}
+  .console-foot{display:flex; justify-content:space-between; align-items:center; margin-top:9px; padding:0 4px; flex-wrap:wrap; gap:6px;}
+  .hint{font-family:var(--mono); font-size:11px; color:#5A6685;}
+
+  textarea.manual-paste{
+    width:100%; margin-top:12px; display:none; background:var(--ink); border:1px solid var(--steel);
+    border-radius:8px; color:var(--paper); font-family:var(--mono); font-size:12.5px; padding:12px;
+    min-height:120px; resize:vertical;
+  }
+  textarea.manual-paste.show{display:block;}
+  .manual-label{font-family:var(--mono); font-size:10.5px; color:var(--muted); margin:12px 0 4px; display:none;}
+  .manual-label.show{display:block;}
+
+  .term{
+    margin-top:22px; background:#0C1220; border:1px solid var(--steel); border-radius:var(--radius);
+    display:none; overflow:hidden;
+  }
+  .term.show{display:block;}
+  .term-bar{display:flex; align-items:center; gap:6px; padding:10px 14px; border-bottom:1px solid var(--steel-soft); background:var(--panel-raised);}
+  .dot{width:9px; height:9px; border-radius:50%; opacity:0.6;}
+  .dot.r{background:#FF6E6E;} .dot.y{background:#FFB454;} .dot.g{background:#4FD98A;}
+  .term-title{font-family:var(--mono); font-size:11px; color:var(--muted); margin-left:8px; letter-spacing:0.04em;}
+  .term-body{padding:16px 18px; font-family:var(--mono); font-size:12.5px;}
+  .log-line{display:flex; align-items:baseline; gap:10px; padding:5px 0; opacity:0; transform:translateY(4px); animation:rise .35s ease forwards;}
+  @keyframes rise{to{opacity:1; transform:translateY(0);}}
+  .log-status{width:64px; flex:none; font-size:11px; letter-spacing:0.03em;}
+  .log-status.pending{color:var(--muted);} .log-status.ok{color:var(--green);} .log-status.fail{color:var(--red);}
+  .log-text{color:#B7C1DE;}
+  .log-cursor{display:inline-block; width:7px; height:13px; background:var(--amber); margin-left:2px; animation:blink 1s step-end infinite; vertical-align:-2px;}
+  @keyframes blink{50%{opacity:0;}}
+
+  .results{display:none; margin-top:28px;}
+  .results.show{display:block;}
+
+  .verdict{
+    display:flex; align-items:center; gap:16px; padding:20px; border-radius:var(--radius);
+    border:1px solid var(--steel); background:var(--panel); margin-bottom:16px; flex-wrap:wrap;
+  }
+  .verdict-icon{width:46px; height:46px; border-radius:50%; flex:none; display:flex; align-items:center; justify-content:center; font-family:var(--display); font-weight:700; font-size:18px;}
+  .verdict-icon.pass{background:var(--green-dim); color:var(--green); box-shadow:0 0 0 1px rgba(79,217,138,0.3);}
+  .verdict-icon.fail{background:var(--red-dim); color:var(--red); box-shadow:0 0 0 1px rgba(255,110,110,0.3);}
+  .verdict-copy{flex:1; min-width:220px;}
+  .verdict-title{font-family:var(--display); font-weight:700; font-size:18px; margin-bottom:3px;}
+  .verdict-sub{font-family:var(--mono); font-size:12px; color:var(--muted);}
+
+  .rootcause{
+    display:none; gap:12px; padding:16px 18px; border-radius:var(--radius); margin-bottom:24px;
+    border:1px solid rgba(255,180,84,0.35); background:linear-gradient(90deg, rgba(255,180,84,0.08), rgba(255,180,84,0.02));
+  }
+  .rootcause.show{display:flex;}
+  .rootcause-icon{font-family:var(--mono); color:var(--amber); font-size:18px; flex:none;}
+  .rootcause-body{font-size:13.5px; color:var(--paper);}
+  .rootcause-body b{color:var(--amber);}
+  .rootcause-body a{color:var(--amber);}
+  .rootcause-body .rc-sub{font-family:var(--mono); font-size:11.5px; color:var(--muted); margin-top:5px;}
+
+  .tabs{display:flex; gap:4px; margin-bottom:18px; border-bottom:1px solid var(--steel);}
+  .tab-btn{
+    font-family:var(--mono); font-size:12.5px; color:var(--muted); background:none; border:none;
+    padding:11px 4px; margin-right:22px; cursor:pointer; border-bottom:2px solid transparent; letter-spacing:0.02em;
+  }
+  .tab-btn.active{color:var(--amber); border-bottom-color:var(--amber);}
+  .tab-panel{display:none;}
+  .tab-panel.active{display:block;}
+
+  .panel-label{font-family:var(--mono); font-size:11px; color:var(--muted); letter-spacing:0.08em; text-transform:uppercase; margin:0 0 10px; display:flex; align-items:center; justify-content:space-between;}
+
+  /* favicon diagnostic table */
+  .fav-table-wrap{border:1px solid var(--steel); border-radius:var(--radius); overflow-x:auto; margin-bottom:14px;}
+  table.fav-table{width:100%; border-collapse:collapse; font-family:var(--mono); font-size:12px; min-width:760px;}
+  table.fav-table th{
+    text-align:left; padding:10px 12px; background:var(--panel-raised); color:var(--muted);
+    font-weight:500; font-size:10.5px; letter-spacing:0.05em; text-transform:uppercase; border-bottom:1px solid var(--steel);
+    white-space:nowrap;
+  }
+  table.fav-table td{padding:11px 12px; border-bottom:1px solid var(--steel-soft); vertical-align:middle;}
+  table.fav-table tr:last-child td{border-bottom:none;}
+  table.fav-table tr:nth-child(odd) td{background:rgba(255,255,255,0.012);}
+  .fav-thumb{width:28px; height:28px; border-radius:6px; background:#fff; display:flex; align-items:center; justify-content:center; overflow:hidden; flex:none;}
+  .fav-thumb img{width:20px; height:20px; object-fit:contain;}
+  .fav-thumb.empty{background:var(--steel-soft);}
+  .fav-path{color:var(--paper); word-break:break-all; max-width:260px; display:inline-block;}
+  .fav-attr{color:var(--muted); font-size:11px;}
+  .pill{display:inline-flex; align-items:center; gap:5px; padding:3px 8px; border-radius:20px; font-size:10.5px; white-space:nowrap;}
+  .pill.ok{background:var(--green-dim); color:var(--green);}
+  .pill.bad{background:var(--red-dim); color:var(--red);}
+  .pill.neutral{background:var(--steel-soft); color:var(--muted);}
+
+  pre.code-block{
+    background:#0C1220; border:1px solid var(--steel); border-radius:var(--radius);
+    padding:16px; font-family:var(--mono); font-size:12px; line-height:1.7; overflow-x:auto;
+    color:#AEB9D6; margin:0 0 22px; max-height:320px; overflow-y:auto;
+  }
+
+  .copy-btn{
+    font-family:var(--mono); font-size:11px; color:var(--amber); background:rgba(255,180,84,0.08);
+    border:1px solid rgba(255,180,84,0.35); border-radius:6px; padding:5px 10px; cursor:pointer;
+  }
+  .copy-btn:hover{background:rgba(255,180,84,0.16);}
+  .copy-btn.copied{color:var(--green); border-color:rgba(79,217,138,0.4); background:rgba(79,217,138,0.08);}
+
+  .suggested-wrap{border:1px solid var(--amber-dim); border-radius:var(--radius); overflow:hidden; margin-bottom:24px;}
+  .suggested-head{display:flex; align-items:center; justify-content:space-between; padding:11px 16px; background:linear-gradient(90deg, rgba(255,180,84,0.1), rgba(255,180,84,0.02)); border-bottom:1px solid var(--amber-dim);}
+  .suggested-head span{font-family:var(--mono); font-size:11.5px; color:var(--amber); letter-spacing:0.03em;}
+  pre.code-block.suggested{border:none; border-radius:0; margin:0; user-select:text;}
+
+  /* checklist (robots tab) */
+  .checklist{border:1px solid var(--steel); border-radius:var(--radius); overflow:hidden; margin-bottom:20px;}
+  .check-row{display:flex; align-items:center; gap:12px; padding:10px 14px; font-family:var(--mono); font-size:12.5px; border-bottom:1px solid var(--steel-soft);}
+  .check-row:last-child{border-bottom:none;}
+  .check-row:nth-child(odd){background:rgba(255,255,255,0.012);}
+  .check-icon{width:16px; height:16px; flex:none; border-radius:4px; display:flex; align-items:center; justify-content:center; font-size:10px; font-weight:700;}
+  .check-icon.ok{background:var(--green-dim); color:var(--green);}
+  .check-icon.miss{background:var(--red-dim); color:var(--red);}
+  .check-directive{color:var(--paper); flex:1;}
+  .check-tag{font-size:10px; color:var(--muted); letter-spacing:0.03em;}
+
+  .serp{background:#fff; border-radius:8px; padding:14px 16px; color:#202124; font-family:arial,sans-serif; margin-bottom:22px;}
+  .serp-row{display:flex; align-items:center; gap:8px; margin-bottom:4px;}
+  .serp-fav{width:18px; height:18px; border-radius:50%; overflow:hidden; flex:none; background:#f1f3f4; display:flex; align-items:center; justify-content:center;}
+  .serp-fav img{width:14px; height:14px; object-fit:contain;}
+  .serp-domain{font-size:13px; color:#202124;}
+  .serp-title{font-size:17px; color:#1a0dab; line-height:1.3;}
+  .serp-caption{font-family:var(--mono); font-size:10.5px; color:var(--muted); margin-top:8px;}
+
+  .error-box{border:1px solid rgba(255,110,110,0.35); background:var(--red-dim); border-radius:var(--radius); padding:16px; font-family:var(--mono); font-size:12.5px; color:#FFC9C9; margin-top:20px; display:none;}
+  .error-box.show{display:block;}
+  .error-box a{color:var(--amber);}
+
+  footer{margin-top:50px; text-align:center; font-family:var(--mono); font-size:10.5px; color:#3E4A67; letter-spacing:0.04em;}
+
+  @media (prefers-reduced-motion: reduce){
+    .log-line{animation:none; opacity:1; transform:none;}
+    .log-cursor{animation:none;}
+  }
+  @media (max-width:640px){
+    .fav-path{max-width:160px;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="brand">
+      <div class="brand-mark">/&gt;</div>
+      <div>
+        <div class="brand-name">CRAWLSPEC</div>
+        <div class="brand-sub">FAVICON &amp; ROBOTS.TXT DIAGNOSTIC CONSOLE</div>
+      </div>
+    </div>
+    <div class="badge-sop">SOP REF: SEO-ROBOTS-04</div>
+  </header>
+
+  <div class="hero">
+    <div class="eyebrow">Favicon diagnostic</div>
+    <h1>Find out exactly <em>why Google is showing the default globe</em> — then fix it.</h1>
+    <p>Paste a domain. We find every favicon the page declares, check each one against Google's own requirements, and — if your robots.txt is the thing blocking it — hand you the exact corrected file to paste in.</p>
+
+    <div class="console">
+      <span class="console-prompt">&gt;</span>
+      <input id="urlInput" type="text" placeholder="example.com or https://example.com" autocomplete="off" spellcheck="false">
+      <button class="scan-btn" id="scanBtn">RUN SCAN</button>
+    </div>
+    <div class="console-foot">
+      <span class="hint">Checks the live site over HTTPS.</span>
+      <button class="manual-toggle" id="manualToggle">fetch blocked? paste robots.txt manually →</button>
+    </div>
+    <div class="manual-label" id="manualLabel">Paste the site's robots.txt content (find it at yoursite.com/robots.txt):</div>
+    <textarea class="manual-paste" id="manualPaste" placeholder="User-agent: *&#10;Disallow: ..."></textarea>
+  </div>
+
+  <div class="term" id="term">
+    <div class="term-bar"><div class="dot r"></div><div class="dot y"></div><div class="dot g"></div><div class="term-title">scan.log</div></div>
+    <div class="term-body" id="termBody"></div>
+  </div>
+
+  <div class="error-box" id="errorBox"></div>
+
+  <div class="results" id="results">
+
+    <div class="verdict" id="verdict"></div>
+    <div class="rootcause" id="rootcause"></div>
+
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="favicon">FAVICON DIAGNOSTIC</button>
+      <button class="tab-btn" data-tab="robots">ROBOTS.TXT SOP AUDIT</button>
+    </div>
+
+    <div class="tab-panel active" id="tab-favicon">
+      <p class="panel-label">What Google currently shows in search</p>
+      <div class="serp" id="serpCard">
+        <div class="serp-row"><div class="serp-fav" id="serpFav"></div><span class="serp-domain" id="serpDomain">example.com</span></div>
+        <div class="serp-title" id="serpTitle">Page title appears here</div>
+        <div class="serp-caption" id="serpCaption"></div>
+      </div>
+
+      <p class="panel-label">Every favicon declared on the page <span id="favCount"></span></p>
+      <div class="fav-table-wrap">
+        <table class="fav-table">
+          <thead>
+            <tr>
+              <th>Preview</th>
+              <th>Declared as</th>
+              <th>Path</th>
+              <th>Blocked by robots.txt</th>
+              <th>Loads in browser</th>
+              <th>Dimensions</th>
+              <th>Valid for Google</th>
+            </tr>
+          </thead>
+          <tbody id="favTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="tab-panel" id="tab-robots">
+      <p class="panel-label">SOP compliance checklist</p>
+      <div class="checklist" id="checklist"></div>
+
+      <p class="panel-label">Found on site <span id="foundLabel"></span></p>
+      <pre class="code-block" id="foundBlock"></pre>
+
+      <div class="suggested-wrap">
+        <div class="suggested-head">
+          <span>SOP-CORRECT ROBOTS.TXT — COPY &amp; PASTE ONLY</span>
+          <button class="copy-btn" id="copyBtn">COPY</button>
+        </div>
+        <pre class="code-block suggested" id="suggestedBlock"></pre>
+      </div>
+    </div>
+
+  </div>
+
+  <footer>CRAWLSPEC — internal SOP tool · fetched live, nothing is stored</footer>
+</div>
+
+<script>
+const REQUIRED = [
+  {d:'User-agent: *', kind:'ua'},
+  {d:'Disallow: /cgi-bin/', kind:'dis'},
+  {d:'Disallow: /forms/', kind:'dis'},
+  {d:'Disallow: /wp-content/', kind:'dis'},
+  {d:'Disallow: /wp-systcon', kind:'dis'},
+  {d:'Disallow: /wp-json/', kind:'dis'},
+  {d:'Disallow: /wp-statistics/', kind:'dis'},
+  {d:'Disallow: /wp-admin/', kind:'dis'},
+  {d:'Disallow: /wp-includes/', kind:'dis'},
+  {d:'Disallow: /onlineforms/', kind:'dis'},
+  {d:'Disallow: /wp-content/uploads/', kind:'dis'},
+  {d:'Disallow: /temp/', kind:'dis'},
+  {d:'Disallow: /tmp/', kind:'dis'},
+  {d:'Disallow: /logout.php', kind:'dis'},
+  {d:'Disallow: */.feed$', kind:'dis'},
+  {d:'Disallow: /tag/', kind:'dis'},
+  {d:'Disallow: /category/', kind:'dis'},
+  {d:'Disallow: /author/', kind:'dis'},
+  {d:'Disallow: /archive/', kind:'dis'},
+  {d:'Disallow: /date/', kind:'dis'},
+  {d:'Disallow: /1000', kind:'dis'},
+  {d:'Disallow: /feed$', kind:'dis'},
+  {d:'Disallow: /404', kind:'dis'},
+  {d:'Disallow: /?s=', kind:'dis'},
+  {d:'Allow: /wp-content/uploads/*/*/favicon.png', kind:'allow'},
+  {d:'Sitemap: /sitemap.xml', kind:'sitemap'}
+];
+
+const PROXIES = [
+  u => `https://api.allorigins.win/raw?url=${encodeURIComponent(u)}`,
+  u => `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(u)}`
+];
+
+function normalizeDomain(raw){
+  let v = raw.trim();
+  if(!v) return null;
+  if(!/^https?:\/\//i.test(v)) v = 'https://' + v;
+  try{
+    const u = new URL(v);
+    return u.origin;
+  }catch(e){ return null; }
+}
+
+async function fetchWithTimeout(url, ms, opts){
+  const ctrl = new AbortController();
+  const t = setTimeout(()=>ctrl.abort(), ms);
+  try{
+    const res = await fetch(url, Object.assign({signal: ctrl.signal}, opts||{}));
+    clearTimeout(t);
+    return res;
+  }catch(e){
+    clearTimeout(t);
+    throw e;
+  }
+}
+
+async function proxiedFetch(targetUrl, ms=11000){
+  const attempts = [];
+  for(const build of PROXIES){
+    const proxyUrl = build(targetUrl);
+    try{
+      const res = await fetchWithTimeout(proxyUrl, ms);
+      if(res.ok){
+        const text = await res.text();
+        if(text && text.length > 0) return text;
+        attempts.push(`${new URL(proxyUrl).hostname} → empty response`);
+      } else {
+        attempts.push(`${new URL(proxyUrl).hostname} → HTTP ${res.status}`);
+      }
+    }catch(e){
+      const reason = e.name === 'AbortError' ? 'timed out' : (e.message || 'network error');
+      attempts.push(`${new URL(proxyUrl).hostname} → ${reason}`);
+    }
+  }
+  const err = new Error('unreachable');
+  err.attempts = attempts;
+  throw err;
+}
+
+async function proxiedProbe(targetUrl, ms=9000){
+  for(const build of PROXIES){
+    try{
+      const res = await fetchWithTimeout(build(targetUrl), ms);
+      return {status: res.status, ok: res.ok, contentType: res.headers.get('content-type')};
+    }catch(e){ /* try next */ }
+  }
+  return {status: null, ok: false, contentType: null};
+}
+
+function normLine(s){ return s.trim().toLowerCase().replace(/\s+/g,' '); }
+
+// ---- robots.txt rule parsing + real path matching (Google's longest-match, Allow-wins-ties algorithm) ----
+function parseRobotsRules(text){
+  const lines = text.split('\n').map(l=>l.trim());
+  const groups = [];
+  let current = null;
+  for(const line of lines){
+    if(!line || line.startsWith('#')) continue;
+    const m = line.match(/^([A-Za-z-]+)\s*:\s*(.*)$/);
+    if(!m) continue;
+    const key = m[1].toLowerCase();
+    const val = m[2].trim();
+    if(key === 'user-agent'){
+      if(!current || current.rules.length>0){ current = {agents:[], rules:[]}; groups.push(current); }
+      current.agents.push(val.toLowerCase());
+    } else if(key === 'allow' || key === 'disallow'){
+      if(!current){ current = {agents:['*'], rules:[]}; groups.push(current); }
+      if(val !== '') current.rules.push({type:key, pattern: val});
+    }
+  }
+  const starGroup = groups.find(g => g.agents.includes('*'));
+  if(starGroup) return starGroup.rules;
+  return groups.length ? groups[0].rules : [];
+}
+
+function patternMatches(path, pattern){
+  let endAnchor = false;
+  let p = pattern;
+  if(p.endsWith('$')){ endAnchor = true; p = p.slice(0,-1); }
+  let re = p.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g,'.*');
+  re = '^' + re + (endAnchor ? '$' : '');
+  try{ return new RegExp(re).test(path); }catch(e){ return false; }
+}
+
+function checkBlocked(path, rules){
+  let matched = null;
+  for(const r of rules){
+    if(patternMatches(path, r.pattern)){
+      const len = r.pattern.length;
+      if(!matched || len > matched.len || (len === matched.len && r.type==='allow')){
+        matched = {type:r.type, len, pattern:r.pattern};
+      }
+    }
+  }
+  return matched && matched.type === 'disallow' ? matched.pattern : null;
+}
+
+function checkDirectives(robotsText){
+  const lines = robotsText.split('\n').map(normLine).filter(Boolean);
+  return REQUIRED.map(req => {
+    const target = normLine(req.d);
+    const found = lines.some(l => l === target || (req.kind==='sitemap' && l.startsWith('sitemap:')));
+    return {...req, found};
+  });
+}
+
+function buildSuggested(origin){
+  const lines = [
+    'User-agent: *',
+    'Disallow: /cgi-bin/',
+    'Disallow: /forms/',
+    'Disallow: /wp-content/',
+    'Disallow: /wp-systcon',
+    'Disallow: /wp-json/',
+    'Disallow: /wp-statistics/',
+    'Disallow: /wp-admin/',
+    'Disallow: /wp-includes/',
+    'Disallow: /onlineforms/',
+    'Disallow: /wp-content/uploads/',
+    'Disallow: /temp/',
+    'Disallow: /tmp/',
+    'Disallow: /logout.php',
+    'Disallow: */.feed$',
+    'Disallow: /tag/',
+    'Disallow: /category/',
+    'Disallow: /author/',
+    'Disallow: /archive/',
+    'Disallow: /date/',
+    'Disallow: /1000',
+    'Disallow: /feed$',
+    'Disallow: /404',
+    'Disallow: /?s=',
+    'Allow: /wp-content/uploads/*/*/favicon.png',
+    '',
+    `Sitemap: ${origin}/sitemap.xml`
+  ];
+  return lines.join('\n');
+}
+
+function escapeHtml(s){ return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+function termLine(text){
+  const el = document.createElement('div');
+  el.className = 'log-line';
+  el.innerHTML = `<span class="log-status pending" data-role="status">···</span><span class="log-text">${text}<span class="log-cursor"></span></span>`;
+  document.getElementById('termBody').appendChild(el);
+  return el;
+}
+function termResolve(el, ok, resultText){
+  const statusEl = el.querySelector('[data-role="status"]');
+  el.querySelector('.log-cursor').remove();
+  statusEl.textContent = ok ? 'OK' : 'FAIL';
+  statusEl.className = 'log-status ' + (ok ? 'ok' : 'fail');
+  if(resultText){
+    el.querySelector('.log-text').insertAdjacentHTML('beforeend', ` <span style="color:#5A6685">— ${resultText}</span>`);
+  }
+}
+
+function probeImage(url, ms=7000){
+  return new Promise(resolve=>{
+    const img = new Image();
+    const t = setTimeout(()=>resolve({renders:false, width:null, height:null}), ms);
+    img.onload = ()=>{ clearTimeout(t); resolve({renders:true, width:img.naturalWidth, height:img.naturalHeight}); };
+    img.onerror = ()=>{ clearTimeout(t); resolve({renders:false, width:null, height:null}); };
+    img.src = url;
+  });
+}
+
+async function runScan(){
+  const raw = document.getElementById('urlInput').value;
+  const origin = normalizeDomain(raw);
+  const manualText = document.getElementById('manualPaste').value.trim();
+  const errorBox = document.getElementById('errorBox');
+  errorBox.className = 'error-box';
+  errorBox.textContent = '';
+
+  if(!origin){
+    errorBox.textContent = 'Enter a valid domain, like example.com or https://example.com';
+    errorBox.className = 'error-box show';
+    return;
+  }
+
+  const btn = document.getElementById('scanBtn');
+  btn.disabled = true; btn.textContent = 'SCANNING…';
+  document.getElementById('results').className = 'results';
+  const term = document.getElementById('term');
+  term.className = 'term show';
+  document.getElementById('termBody').innerHTML = '';
+
+  const domainDisplay = origin.replace(/^https?:\/\//,'');
+
+  try{
+    // Step 1: robots.txt
+    let l1 = termLine(`fetching ${origin}/robots.txt`);
+    let robotsText = '';
+    if(manualText){
+      robotsText = manualText;
+      await new Promise(r=>setTimeout(r,250));
+      termResolve(l1, true, 'using pasted content');
+    } else {
+      try{
+        robotsText = await proxiedFetch(origin + '/robots.txt');
+        termResolve(l1, true, `${robotsText.split('\n').length} lines`);
+      }catch(e){
+        termResolve(l1, false, 'blocked or unreachable');
+        const wrapped = new Error('ROBOTS_FETCH_FAILED');
+        wrapped.attempts = e.attempts;
+        throw wrapped;
+      }
+    }
+    const rules = parseRobotsRules(robotsText);
+
+    // Step 2: directive check against SOP
+    let l2 = termLine('checking against 26-directive SOP checklist');
+    await new Promise(r=>setTimeout(r,300));
+    const checks = checkDirectives(robotsText);
+    const passCount = checks.filter(c=>c.found).length;
+    termResolve(l2, true, `${passCount}/${checks.length} directives present`);
+
+    // Step 3: homepage + favicon discovery
+    let l3 = termLine('fetching homepage for favicon markup');
+    let faviconCandidates = [];
+    try{
+      const homepageHtml = await proxiedFetch(origin + '/');
+      const doc = new DOMParser().parseFromString(homepageHtml, 'text/html');
+      const iconEls = doc.querySelectorAll('link[rel~="icon"], link[rel="shortcut icon"], link[rel="apple-touch-icon"], link[rel="apple-touch-icon-precomposed"], link[rel="mask-icon"]');
+      iconEls.forEach(el=>{
+        const href = el.getAttribute('href');
+        if(!href) return;
+        try{
+          const abs = new URL(href, origin).href;
+          faviconCandidates.push({
+            url: abs,
+            rel: el.getAttribute('rel') || '',
+            sizes: el.getAttribute('sizes') || '',
+            type: el.getAttribute('type') || ''
+          });
+        }catch(e){}
+      });
+      termResolve(l3, true, `${faviconCandidates.length} icon tag(s) found`);
+    }catch(e){
+      termResolve(l3, false, 'homepage unreachable');
+    }
+    // de-dupe, always include default root favicon.ico as a candidate too
+    const seen = new Set(faviconCandidates.map(c=>c.url));
+    const rootIco = origin + '/favicon.ico';
+    if(!seen.has(rootIco)){
+      faviconCandidates.push({url: rootIco, rel:'(default path)', sizes:'', type:''});
+    }
+
+    // Step 4: probe each favicon — robots.txt block status, HTTP status, render + dimensions
+    let l4 = termLine(`checking ${faviconCandidates.length} favicon file(s)`);
+    for(const cand of faviconCandidates){
+      let path;
+      try{ path = new URL(cand.url).pathname; }catch(e){ path = cand.url; }
+      cand.blockedBy = checkBlocked(path, rules);
+      const [imgResult, probeResult] = await Promise.all([
+        probeImage(cand.url),
+        proxiedProbe(cand.url)
+      ]);
+      cand.renders = imgResult.renders;
+      cand.width = imgResult.width;
+      cand.height = imgResult.height;
+      cand.httpStatus = probeResult.status;
+      const square = cand.width && cand.height && Math.abs(cand.width - cand.height) <= 1;
+      const bigEnough = cand.width && cand.width >= 48;
+      cand.validForGoogle = !!(cand.renders && !cand.blockedBy && square && bigEnough);
+    }
+    const blockedCount = faviconCandidates.filter(c=>c.blockedBy).length;
+    termResolve(l4, true, `${blockedCount} of ${faviconCandidates.length} blocked by robots.txt`);
+
+    // Step 5: sitemap check
+    let l5 = termLine('checking /sitemap.xml');
+    let sitemapOk = false;
+    try{
+      const smText = await proxiedFetch(origin + '/sitemap.xml', 8000);
+      sitemapOk = /<\?xml|<urlset|<sitemapindex/i.test(smText.slice(0,400));
+      termResolve(l5, sitemapOk, sitemapOk ? 'found' : 'responded but not valid XML');
+    }catch(e){
+      termResolve(l5, false, 'not found');
+    }
+
+    renderResults({origin, domainDisplay, robotsText, checks, faviconCandidates, sitemapOk});
+
+  }catch(err){
+    const isFileProtocol = location.protocol === 'file:';
+    let debugLine = '';
+    if(err.attempts && err.attempts.length){
+      debugLine = `<div style="margin-top:10px; color:#C98686;">Debug — what each proxy returned:<br>${err.attempts.map(a=>'• '+escapeHtml(a)).join('<br>')}</div>`;
+    }
+    let fileWarning = '';
+    if(isFileProtocol){
+      fileWarning = `<div style="margin-top:10px; color:var(--amber);">⚠ You're opening this as a local file (file://). Browsers block outgoing requests from file:// pages. Serve it instead — e.g. run <code>python3 -m http.server 8000</code> in this folder and open http://localhost:8000/ — then try again.</div>`;
+    }
+    errorBox.innerHTML = `Couldn't complete a live fetch for <b>${domainDisplay}</b> — the site (or the proxy) is likely blocking automated requests.<br>Use "paste robots.txt manually" above: open <a href="${origin}/robots.txt" target="_blank" rel="noopener">${origin}/robots.txt</a> yourself, copy the contents, paste them in, and run the scan again.${fileWarning}${debugLine}`;
+    errorBox.className = 'error-box show';
+  } finally{
+    btn.disabled = false; btn.textContent = 'RUN SCAN';
+  }
+}
+
+function renderResults({origin, domainDisplay, robotsText, checks, faviconCandidates, sitemapOk}){
+  document.getElementById('results').className = 'results show';
+
+  const blockedList = faviconCandidates.filter(c=>c.blockedBy);
+  const validList = faviconCandidates.filter(c=>c.validForGoogle);
+  const anyValid = validList.length > 0;
+
+  // Verdict
+  const verdict = document.getElementById('verdict');
+  verdict.innerHTML = `
+    <div class="verdict-icon ${anyValid?'pass':'fail'}">${anyValid?'✓':'!'}</div>
+    <div class="verdict-copy">
+      <div class="verdict-title">${anyValid ? 'Google has a usable favicon to index' : 'No favicon currently qualifies for Google search'}</div>
+      <div class="verdict-sub">${domainDisplay} — ${faviconCandidates.length} favicon file(s) found, ${blockedList.length} blocked by robots.txt, ${validList.length} pass Google's requirements</div>
+    </div>
+  `;
+
+  // Root cause banner
+  const rc = document.getElementById('rootcause');
+  if(!anyValid && blockedList.length > 0 && blockedList.length === faviconCandidates.filter(c=>c.renders).length && blockedList.length>0){
+    const rule = blockedList[0].blockedBy;
+    rc.innerHTML = `
+      <div class="rootcause-icon">▲</div>
+      <div class="rootcause-body">
+        This is why the globe shows up: every favicon file lives under a path your robots.txt disallows (<b>${escapeHtml(rule)}</b>). The file itself is fine — Googlebot just won't fetch it.
+        <div class="rc-sub">Fix: switch to the "ROBOTS.TXT SOP AUDIT" tab and copy the corrected file — it adds the exception line that lets crawlers through to the favicon only.</div>
+      </div>`;
+    rc.className = 'rootcause show';
+  } else if(!anyValid && faviconCandidates.some(c=>!c.renders)){
+    rc.innerHTML = `
+      <div class="rootcause-icon">▲</div>
+      <div class="rootcause-body">
+        No robots.txt block detected, but the favicon file(s) don't load in the browser either — likely a broken path or a missing file on the server.
+        <div class="rc-sub">Check the "Path" column below and confirm the file actually exists at that URL.</div>
+      </div>`;
+    rc.className = 'rootcause show';
+  } else if(!anyValid && faviconCandidates.some(c=>c.renders && !c.blockedBy)){
+    rc.innerHTML = `
+      <div class="rootcause-icon">▲</div>
+      <div class="rootcause-body">
+        The favicon loads and isn't blocked, but it fails Google's format rule — it needs to be <b>square</b> and at least <b>48×48px</b>.
+        <div class="rc-sub">Re-export the icon at a larger square size (96×96 or 144×144 is safe) and re-check.</div>
+      </div>`;
+    rc.className = 'rootcause show';
+  } else {
+    rc.className = 'rootcause';
+  }
+
+  // SERP preview
+  const gFavUrl = `https://www.google.com/s2/favicons?sz=64&domain=${domainDisplay}`;
+  document.getElementById('serpFav').innerHTML = `<img src="${gFavUrl}" alt="">`;
+  document.getElementById('serpDomain').textContent = domainDisplay;
+  document.getElementById('serpTitle').textContent = domainDisplay.replace(/^www\./,'').split('.')[0].replace(/^\w/,c=>c.toUpperCase()) + ' — Home';
+  document.getElementById('serpCaption').textContent = 'Rendered live from Google\'s favicon service — the globe here means Google has nothing valid to show yet.';
+
+  // Favicon table
+  document.getElementById('favCount').textContent = `(${faviconCandidates.length} found)`;
+  const tbody = document.getElementById('favTableBody');
+  tbody.innerHTML = faviconCandidates.map(c=>{
+    const path = (()=>{ try{ return new URL(c.url).pathname; }catch(e){ return c.url; } })();
+    const thumb = c.renders
+      ? `<div class="fav-thumb"><img src="${c.url}" alt=""></div>`
+      : `<div class="fav-thumb empty"></div>`;
+    const attr = c.rel === '(default path)'
+      ? `<span class="fav-attr">default /favicon.ico</span>`
+      : `<span class="fav-attr">rel="${escapeHtml(c.rel)}"${c.sizes ? ' sizes="'+escapeHtml(c.sizes)+'"' : ''}</span>`;
+    const blocked = c.blockedBy
+      ? `<span class="pill bad">Yes — ${escapeHtml(c.blockedBy)}</span>`
+      : `<span class="pill ok">No</span>`;
+    const loads = c.renders
+      ? `<span class="pill ok">Yes</span>`
+      : `<span class="pill bad">No</span>`;
+    const dims = c.width ? `${c.width}×${c.height}px` : `<span class="fav-attr">n/a</span>`;
+    const valid = c.validForGoogle
+      ? `<span class="pill ok">✓ Valid</span>`
+      : `<span class="pill bad">✕ Fails</span>`;
+    return `<tr>
+      <td>${thumb}</td>
+      <td>${attr}</td>
+      <td><span class="fav-path">${escapeHtml(path)}</span></td>
+      <td>${blocked}</td>
+      <td>${loads}</td>
+      <td>${dims}</td>
+      <td>${valid}</td>
+    </tr>`;
+  }).join('');
+
+  // robots checklist
+  const cl = document.getElementById('checklist');
+  cl.innerHTML = checks.map(c => `
+    <div class="check-row">
+      <div class="check-icon ${c.found?'ok':'miss'}">${c.found?'✓':'✕'}</div>
+      <div class="check-directive">${escapeHtml(c.d)}</div>
+      <div class="check-tag">${c.found ? 'PRESENT' : 'MISSING'}</div>
+    </div>
+  `).join('');
+
+  document.getElementById('foundLabel').textContent = `(${origin}/robots.txt)`;
+  document.getElementById('foundBlock').textContent = robotsText.trim() || '(empty file)';
+
+  const suggested = buildSuggested(origin);
+  document.getElementById('suggestedBlock').textContent = suggested;
+  const copyBtn = document.getElementById('copyBtn');
+  copyBtn.className = 'copy-btn';
+  copyBtn.textContent = 'COPY';
+  copyBtn.onclick = () => {
+    navigator.clipboard.writeText(suggested).then(()=>{
+      copyBtn.textContent = 'COPIED';
+      copyBtn.classList.add('copied');
+      setTimeout(()=>{ copyBtn.textContent='COPY'; copyBtn.classList.remove('copied'); }, 1800);
+    });
+  };
+}
+
+// ---- UI wiring ----
+document.getElementById('scanBtn').addEventListener('click', runScan);
+document.getElementById('urlInput').addEventListener('keydown', e => { if(e.key==='Enter') runScan(); });
+document.getElementById('manualToggle').addEventListener('click', () => {
+  document.getElementById('manualPaste').classList.toggle('show');
+  document.getElementById('manualLabel').classList.toggle('show');
+});
+document.querySelectorAll('.tab-btn').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+    document.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+  });
+});
+</script>
+</body>
+</html>
