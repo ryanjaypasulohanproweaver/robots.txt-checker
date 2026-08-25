@@ -364,6 +364,19 @@ const PROXIES = [
   u => `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(u)}`
 ];
 
+// Our own serverless function (api/fetch.js) — same-origin, no CORS, no rate limits
+// shared with a stranger's proxy. Tried first; public proxies are the fallback.
+async function ownFunctionFetch(targetUrl, ms){
+  const res = await fetchWithTimeout(`/api/fetch?url=${encodeURIComponent(targetUrl)}`, ms);
+  const data = await res.json();
+  if(!data.ok && data.error){
+    const err = new Error(data.error);
+    err.isOwnFunction = true;
+    throw err;
+  }
+  return data; // {ok, status, contentType, body}
+}
+
 function normalizeDomain(raw){
   let v = raw.trim();
   if(!v) return null;
@@ -389,6 +402,18 @@ async function fetchWithTimeout(url, ms, opts){
 
 async function proxiedFetch(targetUrl, ms=11000){
   const attempts = [];
+
+  // 1. our own serverless function — reliable, same-origin, no external dependency
+  try{
+    const data = await ownFunctionFetch(targetUrl, ms);
+    if(data.body && data.body.length > 0) return data.body;
+    attempts.push(`/api/fetch → empty response (status ${data.status})`);
+  }catch(e){
+    const reason = e.name === 'AbortError' ? 'timed out' : (e.message || 'unavailable');
+    attempts.push(`/api/fetch → ${reason}`);
+  }
+
+  // 2. public CORS proxies — fallback for local static previews without the function running
   for(const build of PROXIES){
     const proxyUrl = build(targetUrl);
     try{
@@ -405,12 +430,19 @@ async function proxiedFetch(targetUrl, ms=11000){
       attempts.push(`${new URL(proxyUrl).hostname} → ${reason}`);
     }
   }
+
   const err = new Error('unreachable');
   err.attempts = attempts;
   throw err;
 }
 
+
+
 async function proxiedProbe(targetUrl, ms=9000){
+  try{
+    const data = await ownFunctionFetch(targetUrl, ms);
+    return {status: data.status, ok: data.ok, contentType: data.contentType};
+  }catch(e){ /* fall through to public proxies */ }
   for(const build of PROXIES){
     try{
       const res = await fetchWithTimeout(build(targetUrl), ms);
