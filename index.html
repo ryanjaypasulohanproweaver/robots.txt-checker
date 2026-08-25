@@ -317,7 +317,7 @@
 
       <div class="suggested-wrap">
         <div class="suggested-head">
-          <span>SOP-CORRECT ROBOTS.TXT — COPY &amp; PASTE ONLY</span>
+          <span id="suggestedHeadLabel">SOP-CORRECT ROBOTS.TXT — COPY &amp; PASTE ONLY</span>
           <button class="copy-btn" id="copyBtn">COPY</button>
         </div>
         <pre class="code-block suggested" id="suggestedBlock"></pre>
@@ -509,8 +509,8 @@ function checkDirectives(robotsText){
   });
 }
 
-function buildSuggested(origin){
-  const lines = [
+function buildSuggested(origin, faviconPaths){
+  const base = [
     'User-agent: *',
     'Disallow: /cgi-bin/',
     'Disallow: /forms/',
@@ -535,11 +535,19 @@ function buildSuggested(origin){
     'Disallow: /feed$',
     'Disallow: /404',
     'Disallow: /?s=',
-    'Allow: /wp-content/uploads/*/*/favicon.png',
-    '',
-    `Sitemap: ${origin}/sitemap.xml`
+    'Allow: /wp-content/uploads/*/*/favicon.png'
   ];
-  return lines.join('\n');
+  // add an explicit, guaranteed-to-match Allow line for every real favicon path
+  // this scan actually found on the site — belt-and-suspenders alongside the
+  // generic wildcard rule above, so nothing depends on the wildcard matching correctly.
+  const uniquePaths = [...new Set((faviconPaths||[]).filter(Boolean))];
+  uniquePaths.forEach(p => {
+    const line = `Allow: ${p}`;
+    if(!base.includes(line)) base.push(line);
+  });
+  base.push('');
+  base.push(`Sitemap: ${origin}/sitemap.xml`);
+  return base.join('\n');
 }
 
 function escapeHtml(s){ return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
@@ -658,6 +666,7 @@ async function runScan(){
     for(const cand of faviconCandidates){
       let path;
       try{ path = new URL(cand.url).pathname; }catch(e){ path = cand.url; }
+      cand.path = path;
       cand.blockedBy = checkBlocked(path, rules);
       const [imgResult, probeResult] = await Promise.all([
         probeImage(cand.url),
@@ -729,7 +738,7 @@ function renderResults({origin, domainDisplay, robotsText, checks, faviconCandid
       <div class="rootcause-icon">▲</div>
       <div class="rootcause-body">
         This is why the globe shows up: every favicon file lives under a path your robots.txt disallows (<b>${escapeHtml(rule)}</b>). The file itself is fine — Googlebot just won't fetch it.
-        <div class="rc-sub">Fix: switch to the "ROBOTS.TXT SOP AUDIT" tab and copy the corrected file — it adds the exception line that lets crawlers through to the favicon only.</div>
+        <div class="rc-sub">Fix: switch to the "ROBOTS.TXT SOP AUDIT" tab and copy the corrected file — it adds an explicit Allow line for each favicon path this scan found, so nothing depends on a wildcard matching correctly.</div>
       </div>`;
     rc.className = 'rootcause show';
   } else if(!anyValid && faviconCandidates.some(c=>!c.renders)){
@@ -804,8 +813,12 @@ function renderResults({origin, domainDisplay, robotsText, checks, faviconCandid
   document.getElementById('foundLabel').textContent = `(${origin}/robots.txt)`;
   document.getElementById('foundBlock').textContent = robotsText.trim() || '(empty file)';
 
-  const suggested = buildSuggested(origin);
+  const suggested = buildSuggested(origin, faviconCandidates.filter(c=>c.rel !== '(default path)').map(c=>c.path));
   document.getElementById('suggestedBlock').textContent = suggested;
+  const explicitCount = [...new Set(faviconCandidates.filter(c=>c.rel !== '(default path)').map(c=>c.path))].length;
+  document.getElementById('suggestedHeadLabel').textContent = explicitCount > 0
+    ? `SOP-CORRECT ROBOTS.TXT — COPY & PASTE ONLY (+${explicitCount} site-specific favicon exception${explicitCount>1?'s':''})`
+    : 'SOP-CORRECT ROBOTS.TXT — COPY & PASTE ONLY';
   const copyBtn = document.getElementById('copyBtn');
   copyBtn.className = 'copy-btn';
   copyBtn.textContent = 'COPY';
